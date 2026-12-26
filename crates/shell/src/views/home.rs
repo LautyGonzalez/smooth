@@ -40,6 +40,9 @@ fn agenda_height(st: &State) -> f32 {
 
 pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
     let h = &st.cfg.home;
+    if tab(st) == Some(Tab::Bit) {
+        return ((ctx.w - 24.0).clamp(1.0, 840.0), (ctx.h - 34.0).clamp(1.0, 812.0));
+    }
     let mut y = PAD + 50.0 + 12.0;
     if h.media && st.track.is_some() {
         y += 116.0 + 10.0;
@@ -78,11 +81,12 @@ pub fn draw(ui: &mut Ui) {
     ui.text(&greeting(st), rect(head.x, head.y + 2.0, head.w, 26.0), 19.0, 600, c.text);
     ui.text(&capital(&long_date(st.today())), rect(head.x, head.y + 28.0, head.w, 18.0), 12.5, 400, c.dim);
 
-    if h.media && st.track.is_some() {
+    let chat = tab(st) == Some(Tab::Bit);
+    if !chat && h.media && st.track.is_some() {
         media(ui, a.cut_top(116.0));
         a.cut_top(10.0);
     }
-    if h.timer {
+    if !chat && h.timer {
         timer(ui, a.cut_top(52.0));
         a.cut_top(10.0);
     }
@@ -110,6 +114,10 @@ pub fn draw(ui: &mut Ui) {
             ui.segments(strip, &items);
         }
         a.cut_top(10.0);
+        if on == Tab::Bit {
+            bit(ui, a);
+            return;
+        }
         let mut list = a.cut_top(LIST);
         a.cut_top(10.0);
         if on == Tab::Todo {
@@ -121,12 +129,7 @@ pub fn draw(ui: &mut Ui) {
             match on {
                 Tab::Stash => ui.empty(list, g::STASH, tr("Nothing here yet"), tr("What you copy waits here for you")),
                 Tab::Todo => ui.empty(list, g::TODO, tr("All done"), tr("Write down what you must not forget")),
-                Tab::Bit => {
-                    ui.card(list);
-                    let button = list.cut_bottom(52.0).center(200.0, 36.0);
-                    ui.empty(list, g::GLOBE, "Bit", tr("Continue in your browser"));
-                    ui.button(button, None, tr("Open ChatGPT"), Kind::Primary, Act::OpenBit);
-                }
+                Tab::Bit => unreachable!("Bit has a dedicated panel"),
                 Tab::Notes if st.notes_denied => {
                     ui.empty(rect(list.x, list.y, list.w, list.h - 40.0), g::BELL, tr("Windows is not sharing notifications"), tr("Allow access in Windows settings"));
                     let b = rect(list.cx() - 80.0, list.bottom() - 44.0, 160.0, 32.0);
@@ -141,6 +144,40 @@ pub fn draw(ui: &mut Ui) {
     }
     if h.calendar {
         calendar(ui, a);
+    }
+}
+
+fn bit(ui: &mut Ui, mut area: Rect) {
+    use crate::bit::Status;
+    let c = ui.c;
+    let mut toolbar = area.cut_top(34.0);
+    ui.icon_button(toolbar.cut_right(32.0), g::CLOSE, tr("Close"), Act::Close);
+    toolbar.cut_right(6.0);
+    ui.button(toolbar.cut_right(94.0), None, tr("Reload"), Kind::Normal, Act::ReloadBit);
+    toolbar.cut_right(6.0);
+    ui.button(toolbar.cut_right(112.0), None, tr("Focus chat"), Kind::Normal, Act::FocusBit);
+    let label = match ui.st.bit_status {
+        Status::Loading => tr("Opening your dot"),
+        Status::Login => "auth.openai.com",
+        Status::Chat => "chatgpt.com",
+        Status::Blocked => tr("Link blocked"),
+        Status::Failed => tr("Could not load Bit"),
+    };
+    ui.p.icon(g::GLOBE, toolbar.cut_left(26.0), 14.0, c.accent);
+    ui.text(label, toolbar, 12.5, 600, c.text);
+    area.cut_top(10.0);
+    let mut hint = area.cut_bottom(32.0);
+    hint.cut_left(6.0);
+    ui.p.icon(g::MIC, hint.cut_left(22.0), 13.0, c.dim);
+    ui.text(tr("Click the message box and press Win + H to dictate"), hint, 12.0, 400, c.dim);
+    if area.h > 24.0 && area.w > 24.0 {
+        ui.card(area);
+        ui.out.bit = Some(area.inset(6.0, 6.0));
+        if matches!(ui.st.bit_status, Status::Failed | Status::Blocked) {
+            ui.empty(area, g::GLOBE, label, tr("Check WebView2 and your connection, then reload"));
+        } else {
+            ui.empty(area, g::GLOBE, "Bit", tr("Opening your dot"));
+        }
     }
 }
 
@@ -438,7 +475,12 @@ mod tests {
         st.tab = Tab::Bit;
         assert_eq!(tab(&st), Some(Tab::Bit));
         assert_eq!(rows(&st, Tab::Bit), 0);
+        let desktop = Ctx { w: 1366.0, h: 768.0, apps: 0, monitor: 0 };
+        let compact = Ctx { w: 480.0, h: 600.0, ..desktop };
+        assert_eq!(size(&st, desktop), (840.0, 734.0));
+        assert_eq!(size(&st, compact), (456.0, 566.0));
         st.cfg.home.bit = false;
+        assert_eq!(size(&st, desktop).0, W);
         assert_eq!(tab(&st), Some(Tab::Stash));
         st.cfg.home.stash = false;
         st.cfg.home.todo = false;

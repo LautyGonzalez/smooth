@@ -668,6 +668,18 @@ impl App {
 
     fn event(&mut self, e: Ev) {
         match e {
+            Ev::Bit(id, event) => {
+                use crate::bit::Event;
+                let Some(view) = self.screens.iter().find(|s| s.bit.as_ref().is_some_and(|b| b.id() == id)) else { return };
+                match event {
+                    Event::Status(status) => {
+                        self.st.bit_status = status;
+                        self.dirty |= topic::VIEW;
+                    }
+                    Event::ReturnFocus => win::focus(view.input),
+                    Event::Close => self.close(true),
+                }
+            }
             Ev::Active(h, on) => {
                 if !self.screens.iter().any(|s| s.input == h) {
                     return;

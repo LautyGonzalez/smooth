@@ -134,6 +134,7 @@ pub struct Overlay {
     pub ctx: Ctx,
     pub show: isize,
     pub input: isize,
+    pub bit: Option<crate::bit::Panel>,
     gfx: Rc<Gfx>,
     _target: DesktopWindowTarget,
     /// The islands, and what opens above them.
@@ -201,6 +202,7 @@ impl Overlay {
             scale,
             show,
             input,
+            bit: None,
             gfx: gfx.clone(),
             _target: target,
             bars,
@@ -428,6 +430,17 @@ impl Overlay {
             self.pictures(motion);
         }
         self.mask(st);
+        // Both floating and expanding Home panels use local logical units.
+        // The WebView child belongs to the hit-test HWND in client pixels.
+        let home = self.pop.as_ref().or_else(|| self.surface(Slot::Bar(Island::Pill)));
+        let target = home.filter(|s| s.what == What::Home && self.menu.is_none() && st.cfg.home.bit).and_then(|s| s.page.out.bit.map(|r| px(r.offset(s.rect.x, s.rect.y), self.scale)));
+        if let Some(r) = target {
+            let bounds = windows::Win32::Foundation::RECT { left: r.x as i32, top: r.y as i32, right: r.right() as i32, bottom: r.bottom() as i32 };
+            let parent = self.input;
+            self.bit.get_or_insert_with(|| crate::bit::Panel::new(parent, bounds)).resize(bounds);
+        } else {
+            self.bit = None;
+        }
         Ok(())
     }
 
@@ -858,6 +871,7 @@ impl Drop for Overlay {
     fn drop(&mut self) {
         self.thumbs.clear();
         self.strip = None;
+        self.bit = None;
         crate::uia::forget(self.input);
         crate::drop::refuse(self.input);
         win::destroy(self.input);

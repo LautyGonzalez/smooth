@@ -23,6 +23,7 @@ pub enum Button {
 /// What happened, in the order it happened. The first number is the window, points are its pixels.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ev {
+    Bit(u64, crate::bit::Event),
     Move(isize, i32, i32),
     Leave(isize),
     Press(isize, Button, i32, i32),

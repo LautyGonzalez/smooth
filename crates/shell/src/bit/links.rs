@@ -133,3 +133,59 @@ mod tests {
         assert_eq!(destination(&format!("https://chatgpt.com/c/{}", "a".repeat(LIMIT))), HOME);
     }
 }
+
+// Only allow top-level pages on these exact HTTPS origins. WebView2 supplies
+// canonical URIs. Never pass a URL back to the shell, the UI or a log.
+pub const DOTS: &str = "https://chatgpt.com/dots";
+
+pub fn start(input: &str) -> &str {
+    match destination(input) {
+        HOME => DOTS,
+        configured => configured,
+    }
+}
+
+pub fn origin(uri: &str) -> Option<&'static str> {
+    let authority = uri.strip_prefix("https://")?.split('/').next()?;
+    match authority {
+        "chatgpt.com" => Some("chatgpt.com"),
+        "auth.openai.com" => Some("auth.openai.com"),
+        _ => None,
+    }
+}
+
+pub fn can_prompt_for_mic(uri: &str, user_gesture: bool) -> bool {
+    user_gesture && origin(uri) == Some("chatgpt.com")
+}
+
+#[cfg(test)]
+mod embedded_tests {
+    use super::*;
+
+    #[test]
+    fn defaults_to_dots_and_preserves_explicit_destinations() {
+        for url in ["", "https://example.invalid", "https://chatgpt.com/dots?id=x&next=y"] {
+            assert_eq!(start(url), DOTS);
+        }
+        for url in ["https://chatgpt.com/dots?id=demo&message_id=test", "https://chatgpt.com/c/example"] {
+            assert_eq!(start(url), url);
+        }
+    }
+
+    #[test]
+    fn only_official_origins_can_navigate() {
+        assert_eq!(origin(DOTS), Some("chatgpt.com"));
+        assert_eq!(origin("https://auth.openai.com/log-in"), Some("auth.openai.com"));
+        for uri in ["http://chatgpt.com/", "https://chatgpt.com@evil.invalid/", "https://chatgpt.com.evil.invalid/", "https://chatgpt.com:8443/", "file:///local", "javascript:alert(1)"] {
+            assert_eq!(origin(uri), None);
+            assert!(!can_prompt_for_mic(uri, true));
+        }
+    }
+
+    #[test]
+    fn only_a_user_gesture_in_chatgpt_can_request_a_microphone_prompt() {
+        assert!(can_prompt_for_mic("https://chatgpt.com/", true));
+        assert!(!can_prompt_for_mic(DOTS, false));
+        assert!(!can_prompt_for_mic("https://auth.openai.com/", true));
+    }
+}

@@ -208,7 +208,8 @@ pub enum Act {
     TrayMenu(usize),
     Wallpaper(String),
     ScreenDay(i64),
-    OpenBit,
+    ReloadBit,
+    FocusBit,
     Url(String),
     Reveal(String),
     Copy(String),
@@ -405,6 +406,7 @@ pub struct State {
 
     // The interface itself.
     pub tab: Tab,
+    pub bit_status: crate::bit::Status,
     pub day: Date,
     pub month: bool,
     pub drafts: BTreeMap<Field, TextBox>,
@@ -488,6 +490,7 @@ impl State {
             recent: vec![],
             timer: None,
             tab: Tab::Stash,
+            bit_status: Default::default(),
             day: Date::of(now),
             month: false,
             drafts: Default::default(),

@@ -1,80 +1,83 @@
-# Bit in Smooth Home
+# Bit inside Smooth Home
 
-This fork adds a browser shortcut to the greeting pill's Home panel. It uses
-Smooth's native segmented controls, focus handling and primary button. It does
-not embed a chat, call an AI provider or require notification access.
+This experimental Windows fork embeds the official [ChatGPT Dots page](https://chatgpt.com/dots)
+in the greeting pill using a WebView2 child window. Selecting Bit makes room
+for the page by temporarily hiding media, timer and calendar. Switch tabs to
+restore them. Use Settings > Home panel > Bit to hide the tab.
 
-## Local settings
+## Use the same dot
 
-Use Settings > Home panel > Bit to hide or restore it (`[home]` key `bit`, default
-`true`). The initial tab remains Stash when enabled.
+1. Select **Bit**, sign in manually with the same ChatGPT account and select
+   the same workspace. Pick the existing dot and check the conversation history
+   before sending anything. If the page offers to create a dot, check the account
+   and workspace first. Smooth cannot select or verify a private chat for you.
+2. Type in the message box. If ChatGPT offers microphone input, activate it
+   there and decide whether to allow the browser permission request. Otherwise
+   you can focus the box and press **Win + H** for Windows online voice typing.
+   This uses Microsoft's speech service. Review the text before sending. No
+   wake word, always-on listener or independent two-way voice engine is added.
+3. **Focus chat** moves keyboard focus into the web view. **Reload** recreates
+   it at the configured destination. Escape or the close button dismisses Home.
+   Closing Home or changing tabs destroys the controller. Unsent work may be lost.
 
-The default destination is https://chatgpt.com/. To target a conversation,
-save one line of UTF-8 without BOM in `bit-url.txt` in Smooth's data directory
-(`%LOCALAPPDATA%\Smooth`, or the directory specified by `SMOOTH_HOME`).
-Copy the link from ChatGPT in the browser. The supported shapes below use
-placeholders. Never infer a Dot ID from another system or publish a real link.
+The web session is separate from an existing ChatGPT app or browser. It can
+persist in `BitWebView` under the Smooth data directory. Sign out on shared PCs.
+Keep this folder private. The host disables password autosave, host objects,
+web messages, external drops, popups, downloads and external protocol launches.
+Top-level navigation is restricted to HTTPS on `chatgpt.com` and
+`auth.openai.com`. Other identity providers, popups or embedded sign-in checks
+may prevent login. No login workaround or API key is used. The host denies
+permission requests except a user-initiated microphone request from ChatGPT,
+which is left to WebView2 to prompt for. Windows permissions still apply.
 
-- `https://chatgpt.com/c/CHAT_ID`
+## Optional destination
+
+Without a valid setting Bit opens the Dots page. To return to a particular
+dot, save the URL copied from the official ChatGPT UI as one UTF-8 line without
+BOM in `bit-url.txt` in the Smooth data folder (Settings > Privacy > Your data
+> Open folder). Click **Reload**. Remove the file to reset. Never publish real
+links or infer an ID from other identifiers.
+
 - `https://chatgpt.com/dots?id=DOT_ID`
 - `https://chatgpt.com/dots?id=DOT_ID&message_id=MESSAGE_ID`
+- `https://chatgpt.com/c/CHAT_ID` explicitly selects a regular chat.
 
-Chat IDs accept ASCII letters, digits, hyphens and underscores. Dot and
-message IDs also allow tilde and one layer of percent encoding for those
-characters. Each Dot or message ID needs at least one letter or digit.
-Only the listed keys are allowed, once each, in either order. No fragments,
-extra parameters, embedded URLs or spaces. Use a literal ampersand between
-parameters. A final LF or CRLF is optional.
+IDs accept ASCII letters, digits, hyphens and underscores. Dot and message IDs
+also accept tilde and a single layer of percent encoding for allowed characters,
+and need at least one letter or digit. Only the listed keys are allowed, once
+each, in either order. No spaces or fragments. The file limit is 1024 bytes,
+including any final LF or CRLF.
 
-Keep the file outside Git. Smooth reads at most 1025 bytes per click and
-falls back to the homepage for missing, unreadable, invalid or oversized
-(over 1024 bytes) files. Remove the file to reset. The OS and browser receive
-the URL and the browser can retain it in history. Sign in there if required.
-If Windows blocks the browser, check the default HTTPS handler.
+## Windows verification
 
-This branch disables automatic and manual upstream release checks. About
-shows the Bit build label. Use a fresh SMOOTH_HOME to separate configuration,
-stash, tasks, update state and taskbar markers. A separate executable alone
-does not isolate that state. The render fixture selects Bit explicitly.
-
-## Preview and verification
-
-The built-in renderer uses fictional sample data. The left image is the dark
-theme in English. The right tests longer Polish labels at 150% scale.
-
-<img src="docs/images/bit-dark.png" width="320" alt="Bit selected beside Notifications, with an Open ChatGPT button"> <img src="docs/images/bit-light.png" width="320" alt="Light Home panel with Bit selected and Polish labels">
-
-Before Dot support, on Windows with Rust 1.90 (GNU), the debug build and formatting check passed.
-All 137 tests in smooth-core and smooth-shell passed, including configuration
-migration, link validation and tab visibility. The local build lacked the
-resource compiler for the executable icon. Live pill, screen reader and
-browser interactions still need a separate Windows session.
-
-For the Dot extension, four standalone Rust tests passed. An isolated file
-test with a mock browser also passed. Rebuild before testing Dot links.
-Opening a specific Dot still requires a real link copied from ChatGPT and
-a browser session with access. No private destination ships with the fork.
-
-## Windows checks
-
-Use a disposable Windows VM without Smooth running. Do not run another copy
-beside a live installation, even with `--try`, because the single-instance
-guard can contact the existing process. No installation is necessary.
+Build with Rust 1.90 or later and a current WebView2 Runtime. The MSVC build
+uses the static loader. For x64 GNU, place the Microsoft-signed x64
+`WebView2Loader.dll` from the pinned webview2-com-sys crate beside the executable
+and on the test process PATH. Keep the DLL with the executable.
 
 ```powershell
-cargo test --workspace --locked -j 1
+cargo fmt --all --check
 cargo build --locked -p smooth-shell -j 1
 $env:SMOOTH_HOME = (New-Item -ItemType Directory (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))).FullName
+cargo test --workspace --locked -j 1 -- --test-threads=1
+$env:SMOOTH_HOME = (New-Item -ItemType Directory (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))).FullName
+cargo test -p smooth-shell --locked -j 1 hidden_webview_loads_resizes_and_closes -- --ignored --test-threads=1
 .\target\debug\smooth.exe --render bit bit.png
-.\target\debug\smooth.exe --render bit bit-light.png light pl scale=1.5
-.\target\debug\smooth.exe --try
+.\target\debug\smooth.exe --render bit light.png light pl scale=1.5
 ```
 
-1. Click the greeting pill. Check Stash, To do and Notifications, including
-   denied notification access. Switch to Bit and verify calendar placement.
-2. Tab and Shift+Tab through the panel. Activate Bit and Open ChatGPT with
-   Enter or Space. Verify the homepage opens once. Check Escape separately.
-3. Repeat with a valid test conversation and then a malformed link. Verify
-   fallback and confirm the URL isn't shown in the panel or config export.
-4. Hide Bit, reopen Home and check the remaining tabs. Disable all tabs and
-   verify that the list area collapses. Restore Bit as the only tab.
+The ignored WebView2 test creates a hidden host with an offline HTML fixture,
+checks bounds, navigation blocking and teardown. Set `BIT_TEST_PUBLIC_DOTS=1`
+for an additional request to the public Dots page in an empty profile. This
+checks navigation only. Authenticated chat, voice and live keyboard behavior
+need a manual test. The renderer only paints native controls and the loading
+state. It never captures a conversation.
+
+<img src="docs/images/bit-dark.png" width="320" alt="Bit loading in the dark Home panel"> <img src="docs/images/bit-light.png" width="320" alt="Bit loading with Polish labels and light theme">
+
+For a live test use an isolated Windows session without another Smooth
+running. Set `SMOOTH_HOME` to a new directory first and use `smooth.exe --try`.
+A separate executable alone shares state by default. The fork disables
+upstream update checks. Confirm the greeting pill opens, switch between
+Bit and the other tabs, test keyboard navigation, dictation and denied mic
+access, and confirm closing Home removes the page. Do not install the test build.

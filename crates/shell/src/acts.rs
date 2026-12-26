@@ -332,10 +332,17 @@ impl App {
                 self.st.screen_day = d.clamp(-59, 0);
                 self.dirty |= topic::VIEW | topic::SCREEN;
             }
-            Act::OpenBit => {
-                self.expect();
-                self.close(false);
-                util::thread("open-bit", crate::bit::open);
+            Act::ReloadBit => {
+                if let Some(screen) = self.screens.iter_mut().find(|s| s.m.id == at.monitor) {
+                    screen.bit = None;
+                    self.st.bit_status = Default::default();
+                    self.dirty |= topic::VIEW;
+                }
+            }
+            Act::FocusBit => {
+                if let Some(view) = self.screen(at.monitor).and_then(|s| s.bit.as_ref()) {
+                    view.focus();
+                }
             }
             Act::Url(u) => {
                 self.expect();
