@@ -12,11 +12,23 @@ Use Settings > Home panel > Bit to hide or restore it (`[home]` key `bit`, defau
 The default destination is https://chatgpt.com/. To target a conversation,
 save one line of UTF-8 without BOM in `bit-url.txt` in Smooth's data directory
 (`%LOCALAPPDATA%\Smooth`, or the directory specified by `SMOOTH_HOME`).
-Use the exact prefix `https://chatgpt.com/c/` followed by an ID containing
-only ASCII letters, digits, hyphens or underscores. No query or fragment.
-Keep the file outside Git. Smooth reads at most 257 bytes on each click and
+Copy the link from ChatGPT in the browser. The supported shapes below use
+placeholders. Never infer a Dot ID from another system or publish a real link.
+
+- `https://chatgpt.com/c/CHAT_ID`
+- `https://chatgpt.com/dots?id=DOT_ID`
+- `https://chatgpt.com/dots?id=DOT_ID&message_id=MESSAGE_ID`
+
+Chat IDs accept ASCII letters, digits, hyphens and underscores. Dot and
+message IDs also allow tilde and one layer of percent encoding for those
+characters. Each Dot or message ID needs at least one letter or digit.
+Only the listed keys are allowed, once each, in either order. No fragments,
+extra parameters, embedded URLs or spaces. Use a literal ampersand between
+parameters. A final LF or CRLF is optional.
+
+Keep the file outside Git. Smooth reads at most 1025 bytes per click and
 falls back to the homepage for missing, unreadable, invalid or oversized
-(over 256 bytes) files. Remove the file to reset. The OS and browser receive
+(over 1024 bytes) files. Remove the file to reset. The OS and browser receive
 the URL and the browser can retain it in history. Sign in there if required.
 If Windows blocks the browser, check the default HTTPS handler.
 
@@ -32,11 +44,16 @@ theme in English. The right tests longer Polish labels at 150% scale.
 
 <img src="docs/images/bit-dark.png" width="320" alt="Bit selected beside Notifications, with an Open ChatGPT button"> <img src="docs/images/bit-light.png" width="320" alt="Light Home panel with Bit selected and Polish labels">
 
-On Windows with Rust 1.90 (GNU), the debug build and formatting check passed.
+Before Dot support, on Windows with Rust 1.90 (GNU), the debug build and formatting check passed.
 All 137 tests in smooth-core and smooth-shell passed, including configuration
 migration, link validation and tab visibility. The local build lacked the
 resource compiler for the executable icon. Live pill, screen reader and
 browser interactions still need a separate Windows session.
+
+For the Dot extension, four standalone Rust tests passed. An isolated file
+test with a mock browser also passed. Rebuild before testing Dot links.
+Opening a specific Dot still requires a real link copied from ChatGPT and
+a browser session with access. No private destination ships with the fork.
 
 ## Windows checks
 
