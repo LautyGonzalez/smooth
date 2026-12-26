@@ -25,6 +25,19 @@ shows the Bit build label. Use a fresh SMOOTH_HOME to separate configuration,
 stash, tasks, update state and taskbar markers. A separate executable alone
 does not isolate that state. The render fixture selects Bit explicitly.
 
+## Preview and verification
+
+The built-in renderer uses fictional sample data. The left image is the dark
+theme in English. The right tests longer Polish labels at 150% scale.
+
+<img src="docs/images/bit-dark.png" width="320" alt="Bit selected beside Notifications, with an Open ChatGPT button"> <img src="docs/images/bit-light.png" width="320" alt="Light Home panel with Bit selected and Polish labels">
+
+On Windows with Rust 1.90 (GNU), the debug build and formatting check passed.
+All 137 tests in smooth-core and smooth-shell passed, including configuration
+migration, link validation and tab visibility. The local build lacked the
+resource compiler for the executable icon. Live pill, screen reader and
+browser interactions still need a separate Windows session.
+
 ## Windows checks
 
 Use a disposable Windows VM without Smooth running. Do not run another copy
