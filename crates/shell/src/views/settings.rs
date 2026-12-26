@@ -279,6 +279,7 @@ fn rows(l: &mut List, p: Page) {
             l.toggle(tr("Stash"), tr("Remembers what you copied"), cfg.home.stash, |c| c.home.stash ^= true);
             l.toggle(tr("To do"), "", cfg.home.todo, |c| c.home.todo ^= true);
             l.toggle(tr("Notifications"), "", cfg.home.notifications, |c| c.home.notifications ^= true);
+            l.toggle("Bit", tr("Open ChatGPT"), cfg.home.bit, |c| c.home.bit ^= true);
             l.toggle(tr("Calendar"), "", cfg.home.calendar, |c| c.home.calendar ^= true);
             l.section(tr("Focus"));
             l.pick(tr("Length"), "", picks!(cfg.home.focus_minutes, home.focus_minutes; "15" => 15, "25" => 25, "45" => 45, "60" => 60, "90" => 90));
@@ -449,16 +450,20 @@ fn rows(l: &mut List, p: Page) {
             l.section(smooth_core::APP);
             let u = &st.update;
             let title = format!("{} {}", tr("Version"), Version::own());
-            let last = || u.looked.map_or(String::new(), |t| format!("{} {}", tr("looked at"), st.clock(minutes(t))));
-            match (&u.stage, u.newer()) {
-                (Stage::Fetching(_) | Stage::Ready, _) => drop(l.row(&title, tr("Fetching the new version"), 0.0)),
-                (_, Some(r)) => l.button(&title, &tr("Smooth {} is here").replace("{}", &r.version.to_string()), tr("See what is new"), Act::Open(What::Update)),
-                (Stage::Looking, _) => drop(l.row(&title, tr("Looking for a new version…"), 0.0)),
-                (Stage::Failed(e), _) => l.button(&title, e, tr("Look again"), Act::LookForUpdate),
-                (Stage::Rest, None) if u.looked.is_some() => l.button(&title, &format!("{} · {}", tr("This is the newest version"), last()), tr("Look again"), Act::LookForUpdate),
-                (Stage::Rest, None) => l.button(&title, "", tr("Look for a new one"), Act::LookForUpdate),
+            if crate::update::ENABLED {
+                let last = || u.looked.map_or(String::new(), |t| format!("{} {}", tr("looked at"), st.clock(minutes(t))));
+                match (&u.stage, u.newer()) {
+                    (Stage::Fetching(_) | Stage::Ready, _) => drop(l.row(&title, tr("Fetching the new version"), 0.0)),
+                    (_, Some(r)) => l.button(&title, &tr("Smooth {} is here").replace("{}", &r.version.to_string()), tr("See what is new"), Act::Open(What::Update)),
+                    (Stage::Looking, _) => drop(l.row(&title, tr("Looking for a new version…"), 0.0)),
+                    (Stage::Failed(e), _) => l.button(&title, e, tr("Look again"), Act::LookForUpdate),
+                    (Stage::Rest, None) if u.looked.is_some() => l.button(&title, &format!("{} · {}", tr("This is the newest version"), last()), tr("Look again"), Act::LookForUpdate),
+                    (Stage::Rest, None) => l.button(&title, "", tr("Look for a new one"), Act::LookForUpdate),
+                }
+                l.toggle(tr("Look for new versions"), tr("Asks GitHub a few times a day; nothing is installed by itself"), cfg.general.updates, |c| c.general.updates ^= true);
+            } else {
+                l.row(&title, tr("Bit build: upstream updates disabled"), 0.0);
             }
-            l.toggle(tr("Look for new versions"), tr("Asks GitHub a few times a day; nothing is installed by itself"), cfg.general.updates, |c| c.general.updates ^= true);
             l.note(tr("Free software under the GPL 3.0 licence. An independent project, not connected with Microsoft."));
             l.button(tr("Quit"), tr("The Windows taskbar comes back at once"), tr("Quit"), Act::Quit);
         }

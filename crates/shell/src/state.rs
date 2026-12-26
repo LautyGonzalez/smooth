@@ -95,6 +95,7 @@ pub enum Tab {
     Stash,
     Todo,
     Notes,
+    Bit,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -207,6 +208,7 @@ pub enum Act {
     TrayMenu(usize),
     Wallpaper(String),
     ScreenDay(i64),
+    OpenBit,
     Url(String),
     Reveal(String),
     Copy(String),

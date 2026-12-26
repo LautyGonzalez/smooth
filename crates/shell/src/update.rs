@@ -50,6 +50,9 @@ fn gh(args: &[&str]) -> Option<Vec<u8>> {
     out.status.success().then_some(out.stdout)
 }
 
+// Upstream binaries would silently remove fork-specific features.
+pub const ENABLED: bool = false;
+
 pub fn look(link: &Link) {
     let link = link.clone();
     thread("update", move || {

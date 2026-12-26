@@ -14,7 +14,7 @@ const LIST: f32 = 186.0;
 
 fn tabs(st: &State) -> Vec<Tab> {
     let h = &st.cfg.home;
-    [(h.stash, Tab::Stash), (h.todo, Tab::Todo), (h.notifications, Tab::Notes)].into_iter().filter(|t| t.0).map(|t| t.1).collect()
+    [(h.stash, Tab::Stash), (h.todo, Tab::Todo), (h.notifications, Tab::Notes), (h.bit, Tab::Bit)].into_iter().filter(|t| t.0).map(|t| t.1).collect()
 }
 /// The tab on show; the chosen one may have been switched off.
 fn tab(st: &State) -> Option<Tab> {
@@ -94,11 +94,21 @@ pub fn draw(ui: &mut Ui) {
                     Tab::Stash => (tr("Stash"), 0),
                     Tab::Todo => (tr("To do"), st.todos.iter().filter(|t| !t.done).count()),
                     Tab::Notes => (tr("Notifications"), st.unread()),
+                    Tab::Bit => ("Bit", 0),
                 };
                 (if n > 0 { format!("{name}  {n}") } else { name.to_string() }, t == on, Act::Tab(t))
             })
             .collect();
-        ui.segments(a.cut_top(36.0), &items);
+        let mut strip = a.cut_top(36.0);
+        // Reserve extra room for the translated Notifications label and its count.
+        if items.len() == 4 {
+            let bit = strip.cut_right(64.0);
+            strip.cut_right(4.0);
+            ui.segments(strip, &items[..3]);
+            ui.segments(bit, &items[3..]);
+        } else {
+            ui.segments(strip, &items);
+        }
         a.cut_top(10.0);
         let mut list = a.cut_top(LIST);
         a.cut_top(10.0);
@@ -111,6 +121,12 @@ pub fn draw(ui: &mut Ui) {
             match on {
                 Tab::Stash => ui.empty(list, g::STASH, tr("Nothing here yet"), tr("What you copy waits here for you")),
                 Tab::Todo => ui.empty(list, g::TODO, tr("All done"), tr("Write down what you must not forget")),
+                Tab::Bit => {
+                    ui.card(list);
+                    let button = list.cut_bottom(52.0).center(200.0, 36.0);
+                    ui.empty(list, g::GLOBE, "Bit", tr("Continue in your browser"));
+                    ui.button(button, None, tr("Open ChatGPT"), Kind::Primary, Act::OpenBit);
+                }
                 Tab::Notes if st.notes_denied => {
                     ui.empty(rect(list.x, list.y, list.w, list.h - 40.0), g::BELL, tr("Windows is not sharing notifications"), tr("Allow access in Windows settings"));
                     let b = rect(list.cx() - 80.0, list.bottom() - 44.0, 160.0, 32.0);
@@ -234,6 +250,7 @@ fn rows(st: &State, t: Tab) -> usize {
         Tab::Stash => st.stash.items.len(),
         Tab::Todo => st.todos.len(),
         Tab::Notes => st.notes.len(),
+        Tab::Bit => 0,
     }
 }
 fn row_height(t: Tab) -> f32 {
@@ -241,6 +258,7 @@ fn row_height(t: Tab) -> f32 {
         Tab::Stash => 46.0,
         Tab::Todo => 36.0,
         Tab::Notes => 62.0,
+        Tab::Bit => 0.0,
     }
 }
 pub fn ago(st: &State, utc: i64) -> String {
@@ -259,6 +277,7 @@ pub fn body(ui: &mut Ui) {
     let mut a = ui.p.area();
     let h = row_height(t);
     match t {
+        Tab::Bit => {}
         Tab::Stash => {
             for i in &st.stash.items {
                 let mut r = a.cut_top(h);
@@ -403,4 +422,29 @@ fn calendar(ui: &mut Ui, mut a: Rect) {
     a.cut_top(8.0);
     let hint = if st.day == today { tr("Add to today: lunch 13:00") } else { tr("Add to this day: lunch 13:00") };
     ui.field(a.cut_top(40.0), Field::Agenda, hint, Some(g::ADD), 13.0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bit_works_without_notifications_and_respects_hidden_tabs() {
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, polish: false, accent: None };
+        let mut st = State::new(Default::default(), look);
+        assert_eq!(tabs(&st), [Tab::Stash, Tab::Todo, Tab::Notes, Tab::Bit]);
+        assert_eq!(tab(&st), Some(Tab::Stash));
+        st.notes_denied = true;
+        st.tab = Tab::Bit;
+        assert_eq!(tab(&st), Some(Tab::Bit));
+        assert_eq!(rows(&st, Tab::Bit), 0);
+        st.cfg.home.bit = false;
+        assert_eq!(tab(&st), Some(Tab::Stash));
+        st.cfg.home.stash = false;
+        st.cfg.home.todo = false;
+        st.cfg.home.notifications = false;
+        assert_eq!(tab(&st), None);
+        st.cfg.home.bit = true;
+        assert_eq!(tab(&st), Some(Tab::Bit));
+    }
 }

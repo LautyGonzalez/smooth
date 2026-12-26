@@ -89,6 +89,10 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.tab = Tab::Todo;
             What::Home
         }
+        "bit" => {
+            st.tab = Tab::Bit;
+            What::Home
+        }
         "notes" => {
             st.tab = Tab::Notes;
             What::Home

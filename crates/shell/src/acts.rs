@@ -332,6 +332,11 @@ impl App {
                 self.st.screen_day = d.clamp(-59, 0);
                 self.dirty |= topic::VIEW | topic::SCREEN;
             }
+            Act::OpenBit => {
+                self.expect();
+                self.close(false);
+                util::thread("open-bit", crate::bit::open);
+            }
             Act::Url(u) => {
                 self.expect();
                 self.close(false);

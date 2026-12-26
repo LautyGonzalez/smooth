@@ -221,6 +221,7 @@ pub struct Home {
     pub stash: bool,
     pub todo: bool,
     pub notifications: bool,
+    pub bit: bool,
     pub calendar: bool,
     pub focus_minutes: i64,
 }
@@ -345,7 +346,7 @@ impl Default for Bar {
 }
 impl Default for Home {
     fn default() -> Self {
-        Self { media: true, timer: true, stash: true, todo: true, notifications: true, calendar: true, focus_minutes: 25 }
+        Self { media: true, timer: true, stash: true, todo: true, notifications: true, bit: true, calendar: true, focus_minutes: 25 }
     }
 }
 impl Default for WeatherCfg {
@@ -464,6 +465,14 @@ mod tests {
         let saved = Config::parse(&toml::to_string_pretty(&c).unwrap());
         assert!(saved.bar.middle_click_closes);
         assert!(!saved.bar.magnify);
+    }
+
+    #[test]
+    fn old_home_settings_enable_bit_and_remember_opt_out() {
+        let mut c = Config::parse("[home]\nnotifications = false");
+        assert!(c.home.bit && !c.home.notifications);
+        c.home.bit = false;
+        assert!(!Config::parse(&toml::to_string_pretty(&c).unwrap()).home.bit);
     }
 
     #[test]
