@@ -159,6 +159,8 @@ pub struct Out {
     pub spots: Vec<Spot>,
     /// Where the scrolled part goes and how tall it is.
     pub body: Option<(Rect, f32)>,
+    /// Only follow the end when a new item arrives, never on a caret repaint.
+    pub follow_end: Option<u64>,
     pub caret: Option<Rect>,
     /// The selection frame; it glides between places.
     pub ring: Option<(Rect, f32)>,

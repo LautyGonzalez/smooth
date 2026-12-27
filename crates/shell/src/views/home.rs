@@ -21,6 +21,9 @@ fn tab(st: &State) -> Option<Tab> {
     let t = tabs(st);
     t.iter().copied().find(|x| *x == st.tab).or(t.first().copied())
 }
+pub fn showing_bit(st: &State) -> bool {
+    tab(st) == Some(Tab::Bit)
+}
 fn weeks(st: &State) -> usize {
     if !st.month {
         return 1;
@@ -40,6 +43,9 @@ fn agenda_height(st: &State) -> f32 {
 
 pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
     let h = &st.cfg.home;
+    if showing_bit(st) {
+        return ((ctx.w - 24.0).clamp(1.0, W), (ctx.h - 34.0).clamp(1.0, 472.0));
+    }
     let mut y = PAD + 50.0 + 12.0;
     if h.media && st.track.is_some() {
         y += 116.0 + 10.0;
@@ -78,11 +84,12 @@ pub fn draw(ui: &mut Ui) {
     ui.text(&greeting(st), rect(head.x, head.y + 2.0, head.w, 26.0), 19.0, 600, c.text);
     ui.text(&capital(&long_date(st.today())), rect(head.x, head.y + 28.0, head.w, 18.0), 12.5, 400, c.dim);
 
-    if h.media && st.track.is_some() {
+    let chatting = showing_bit(st);
+    if !chatting && h.media && st.track.is_some() {
         media(ui, a.cut_top(116.0));
         a.cut_top(10.0);
     }
-    if h.timer {
+    if !chatting && h.timer {
         timer(ui, a.cut_top(52.0));
         a.cut_top(10.0);
     }
@@ -110,6 +117,10 @@ pub fn draw(ui: &mut Ui) {
             ui.segments(strip, &items);
         }
         a.cut_top(10.0);
+        if on == Tab::Bit {
+            crate::bit::draw(ui, a);
+            return;
+        }
         let mut list = a.cut_top(LIST);
         a.cut_top(10.0);
         if on == Tab::Todo {
@@ -121,12 +132,7 @@ pub fn draw(ui: &mut Ui) {
             match on {
                 Tab::Stash => ui.empty(list, g::STASH, tr("Nothing here yet"), tr("What you copy waits here for you")),
                 Tab::Todo => ui.empty(list, g::TODO, tr("All done"), tr("Write down what you must not forget")),
-                Tab::Bit => {
-                    ui.card(list);
-                    let button = list.cut_bottom(52.0).center(200.0, 36.0);
-                    ui.empty(list, g::GLOBE, "Bit", tr("Continue in your browser"));
-                    ui.button(button, None, tr("Open ChatGPT"), Kind::Primary, Act::OpenBit);
-                }
+                Tab::Bit => unreachable!("Bit draws its own composer"),
                 Tab::Notes if st.notes_denied => {
                     ui.empty(rect(list.x, list.y, list.w, list.h - 40.0), g::BELL, tr("Windows is not sharing notifications"), tr("Allow access in Windows settings"));
                     let b = rect(list.cx() - 80.0, list.bottom() - 44.0, 160.0, 32.0);
@@ -277,7 +283,7 @@ pub fn body(ui: &mut Ui) {
     let mut a = ui.p.area();
     let h = row_height(t);
     match t {
-        Tab::Bit => {}
+        Tab::Bit => crate::bit::body(ui),
         Tab::Stash => {
             for i in &st.stash.items {
                 let mut r = a.cut_top(h);
@@ -438,7 +444,12 @@ mod tests {
         st.tab = Tab::Bit;
         assert_eq!(tab(&st), Some(Tab::Bit));
         assert_eq!(rows(&st, Tab::Bit), 0);
+        assert!(showing_bit(&st));
+        let desktop = Ctx { w: 1366.0, h: 768.0, monitor: 0, apps: 0 };
+        assert_eq!(size(&st, desktop), (W, 472.0));
+        assert_eq!(size(&st, Ctx { w: 390.0, h: 440.0, ..desktop }), (366.0, 406.0));
         st.cfg.home.bit = false;
+        assert!(!showing_bit(&st));
         assert_eq!(tab(&st), Some(Tab::Stash));
         st.cfg.home.stash = false;
         st.cfg.home.todo = false;

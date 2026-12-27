@@ -1541,6 +1541,9 @@ impl App {
             }
             What::Clips => self.open_clips(),
             What::Home => {
+                if crate::views::home::showing_bit(&self.st) {
+                    self.set_field(Some(Field::Bit));
+                }
                 self.st.day = self.st.today();
                 self.st.now = util::local_now();
             }

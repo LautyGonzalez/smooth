@@ -155,7 +155,8 @@ impl App {
             }
 
             Act::Tab(t) => {
-                self.set_field(None);
+                self.show_focus(None);
+                self.set_field((t == Tab::Bit).then_some(Field::Bit));
                 self.st.tab = t;
                 self.dirty |= topic::VIEW;
             }
@@ -332,10 +333,23 @@ impl App {
                 self.st.screen_day = d.clamp(-59, 0);
                 self.dirty |= topic::VIEW | topic::SCREEN;
             }
-            Act::OpenBit => {
-                self.expect();
-                self.close(false);
-                util::thread("open-bit", crate::bit::open);
+            Act::ClearBit => {
+                self.st.bit.clear();
+                self.st.drafts.remove(&Field::Bit);
+                self.show_focus(None);
+                self.set_field(Some(Field::Bit));
+                self.dirty |= topic::EDIT;
+                crate::uia::announce(self, tr("Preview cleared"));
+            }
+            Act::ReuseBit(id) => {
+                if !self.st.draft(Field::Bit).is_empty() {
+                    crate::uia::announce(self, tr("Finish your draft first"));
+                } else if let Some(text) = self.st.bit.message(id) {
+                    self.st.drafts.insert(Field::Bit, TextBox::new(text));
+                    self.dirty |= topic::EDIT;
+                }
+                self.show_focus(None);
+                self.set_field(Some(Field::Bit));
             }
             Act::Url(u) => {
                 self.expect();
@@ -515,6 +529,14 @@ impl App {
         };
         match f {
             Field::Search | Field::Filter | Field::Clips => {}
+            Field::Bit => {
+                self.show_focus(None);
+                self.set_field(Some(Field::Bit));
+                if self.st.bit.add(&text, self.st.now) {
+                    clear(self);
+                    crate::uia::announce(self, tr("Added to preview only"));
+                }
+            }
             Field::Todo | Field::Agenda => {
                 let today = self.st.today();
                 let Some(e) = quickadd::parse(&text, today) else { return };

@@ -89,8 +89,20 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.tab = Tab::Todo;
             What::Home
         }
-        "bit" => {
+        "bit" | "bit-empty" | "bit-long" => {
             st.tab = Tab::Bit;
+            st.field = Some(Field::Bit);
+            if name != "bit-empty" {
+                st.bit.add("¿Qué tengo para hoy?", st.now - 60);
+                st.bit.add("Me gustaría ordenar las tareas de la tarde y dejar un rato libre.", st.now);
+                st.drafts.insert(Field::Bit, TextBox::new("También quiero"));
+            }
+            if name == "bit-long" {
+                for _ in 0..12 {
+                    st.bit.add(&"Long text. ".repeat(40), st.now);
+                }
+                st.bit.add("Last visible message", st.now);
+            }
             What::Home
         }
         "notes" => {
@@ -428,7 +440,8 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect) -> Out {
         }
         if let Some((r, h)) = out.body {
             p.clip(r);
-            p.inner(rect(r.x, r.y, r.w, h), |p| {
+            let offset = if out.follow_end.is_some() { (h - r.h).max(0.0) } else { 0.0 };
+            p.inner(rect(r.x, r.y - offset, r.w, h), |p| {
                 let mut ui = Ui::new(p, st, ctx);
                 views::body(&mut ui, w);
                 let o = ui.out;
@@ -670,4 +683,58 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     st.wallpapers = os::wallpaper::choices(12);
     st.towns = vec![];
     st
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Exercise the actual Home controls without creating a shell, a visible
+    /// window, a notification listener or a second interactive instance.
+    #[test]
+    #[ignore = "requires a Windows graphics device"]
+    fn bit_home_offscreen_controls() -> Result<()> {
+        unsafe {
+            RoInitialize(RO_INIT_SINGLETHREADED)?;
+        }
+        let _queue =
+            unsafe { CreateDispatcherQueueController(DispatcherQueueOptions { dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA })? };
+        let gfx = Gfx::new()?;
+        for (dark, width, height, scale) in [(true, 1366.0, 768.0, 1.0), (false, 390.0, 440.0, 1.5)] {
+            let ctx = Ctx { apps: 0, monitor: 1, w: width, h: height };
+            let render = |st: &State| -> Result<Out> {
+                let (w, h) = views::home::size(st, ctx);
+                let mut out = Out::default();
+                gfx.offscreen((w * scale) as u32, (h * scale) as u32, scale, |p| {
+                    out = view(p, st, ctx, &What::Home, rect(0.0, 0.0, w, h));
+                })?;
+                Ok(out)
+            };
+            let mut st = demo(dark, None, None);
+            st.notes_denied = true;
+            let home = render(&st)?;
+            assert!(home.spots.iter().any(|s| matches!(s.act, Act::Tab(Tab::Bit))));
+            assert!(!home.spots.iter().any(|s| matches!(s.act, Act::Field(Field::Bit))));
+            pick(&mut st, "bit-empty");
+            let empty = render(&st)?;
+            assert!(empty.caret.is_some());
+            assert!(empty.body.is_none());
+            assert!(!empty.spots.iter().any(|s| matches!(s.act, Act::Submit(Field::Bit))));
+            pick(&mut st, "bit-long");
+            let chat = render(&st)?;
+            let field = chat.spots.iter().find(|s| matches!(s.act, Act::Field(Field::Bit))).unwrap();
+            let submit = chat.spots.iter().find(|s| matches!(s.act, Act::Submit(Field::Bit))).unwrap();
+            assert_eq!(field.role, Role::Field);
+            assert!(!field.detail.is_empty() && !submit.label.is_empty());
+            assert!(chat.spots.iter().any(|s| matches!(s.act, Act::ClearBit)));
+            assert!(chat.spots.iter().any(|s| s.role == Role::Radio(true) && matches!(s.act, Act::Tab(Tab::Bit))));
+            assert!(field.r.right() <= submit.r.x);
+            let (list, total) = chat.body.unwrap();
+            assert!(list.bottom() < field.r.y && total > list.h);
+            assert!(chat.follow_end.is_some());
+            assert!(field.r.contains(chat.caret.unwrap().x, chat.caret.unwrap().y));
+            assert!(!chat.spots.iter().any(|s| matches!(s.act, Act::Url(_) | Act::Launch(_) | Act::Field(Field::Agenda))));
+        }
+        Ok(())
+    }
 }

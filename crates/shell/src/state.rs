@@ -101,6 +101,7 @@ pub enum Tab {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Field {
     Search,
+    Bit,
     Todo,
     Agenda,
     Timer,
@@ -208,7 +209,8 @@ pub enum Act {
     TrayMenu(usize),
     Wallpaper(String),
     ScreenDay(i64),
-    OpenBit,
+    ClearBit,
+    ReuseBit(u64),
     Url(String),
     Reveal(String),
     Copy(String),
@@ -405,6 +407,7 @@ pub struct State {
 
     // The interface itself.
     pub tab: Tab,
+    pub bit: crate::bit::Preview,
     pub day: Date,
     pub month: bool,
     pub drafts: BTreeMap<Field, TextBox>,
@@ -488,6 +491,7 @@ impl State {
             recent: vec![],
             timer: None,
             tab: Tab::Stash,
+            bit: Default::default(),
             day: Date::of(now),
             month: false,
             drafts: Default::default(),

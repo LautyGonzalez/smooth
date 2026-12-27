@@ -309,6 +309,7 @@ impl Page {
             views::draw(&mut ui, w);
             out = ui.out;
         })?;
+        let follow_end = out.follow_end.is_some() && (swap || self.out.follow_end != out.follow_end);
         self.out = out;
         self.parts(cx)?;
         self.sprites(cx)?;
@@ -332,7 +333,13 @@ impl Page {
                     b.mark(k, None)?;
                     self.body = Some(b);
                 }
-                self.body.as_mut().unwrap().paint(cx, w, true)?;
+                let body = self.body.as_mut().unwrap();
+                if follow_end {
+                    body.scroll = body.limit();
+                    glide(&body.scroller, 0.0, -(body.scroll * k).round(), None)?;
+                    body.mark(k, None)?;
+                }
+                body.paint(cx, w, true)?;
             }
             None => {
                 if let Some(b) = self.body.take() {

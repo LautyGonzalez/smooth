@@ -636,6 +636,7 @@ impl App {
     /// The field that has the caret when nothing else does.
     fn home_field(&self) -> Option<Field> {
         match self.panel()? {
+            What::Home if crate::views::home::showing_bit(&self.st) => Some(Field::Bit),
             What::Start => Some(Field::Search),
             What::Clips => Some(Field::Clips),
             _ => None,
